@@ -1,4 +1,9 @@
-﻿using VersioningAppBlazorServer.Models;
+﻿using EFDataAccessLib.Models;
+using Microsoft.CodeAnalysis.Operations;
+using VersioningAppBlazorServer.Components;
+using VersioningAppBlazorServer.Components.Pages.Branches.Models;
+using VersioningAppBlazorServer.Models;
+using VersioningAppBlazorServer.Models.UI;
 
 namespace VersioningAppBlazorServer.Utils;
 
@@ -33,11 +38,10 @@ public static class Mappers
             Patch = appVersion.Patch,
             Description = appVersion.Description,
             ApplicationId = appVersion.AppId,
-            IsProduction = appVersion.IsProduction,
             CompatibilityTargetVersions = appVersion.Compatibilities.ToList().ConvertAll(MapToDB)
         };
     }
-    public static AppVersionDTO MapToDTO(EFDataAccessLib.Models.AppVersion appVersion)
+    public static AppVersionDTO MapToDTO(EFDataAccessLib.Models.AppVersion appVersion, bool isProduction)
     {
         return new AppVersionDTO()
         {
@@ -47,9 +51,14 @@ public static class Mappers
             Minor = appVersion.Minor,
             Patch = appVersion.Patch,
             Description = appVersion.Description,
-            IsProduction = appVersion.IsProduction,
+            IsProduction = isProduction,
             Compatibilities = appVersion.CompatibilitySourceVersions.ToList().ConvertAll(MapToDTO)
         };
+    }
+
+    public static AppVersionDTO MapToDTO(EFDataAccessLib.Models.AppVersionBranch appVersionBranch)
+    {
+        return MapToDTO(appVersionBranch.AppVersion, appVersionBranch.IsProductionOnThisBranch);
     }
 
     public static AppCompatibilityDTO MapToDTO(EFDataAccessLib.Models.AppCompatibility appCompatibility)
@@ -62,14 +71,35 @@ public static class Mappers
         };
     }
 
-    public static ApplicationDTO MapToDTO(EFDataAccessLib.Models.Application app)
+    public static ApplicationDTO MapToDTO(EFDataAccessLib.Models.Application app, int branchId)
     {
         return new ApplicationDTO()
         {
             Id = app.Id,
             Name = app.Name,
             Description = app.Description!,
-            Versions = app.AppVersions.ToList().ConvertAll(MapToDTO)
+            Versions = app.AppVersions.ToList().ConvertAll(x => MapToDTO(x, false)),
+            BranchId = branchId
         };
+    }
+
+
+    public static ApplicationDTO MapToDTO(EFDataAccessLib.Models.ApplicationBranch app)
+    {
+        return MapToDTO(app.Application, app.BranchId);
+    }
+
+    public static List<DropDownItem> MapToDroDown(List<BranchDto> dtos)
+    {
+        static DropDownItem Map(BranchDto dto)
+        {
+            return new DropDownItem()
+            {
+                Id = dto.Id,
+                Value = dto.Name
+            };
+        }
+
+        return dtos.ConvertAll(Map);
     }
 }

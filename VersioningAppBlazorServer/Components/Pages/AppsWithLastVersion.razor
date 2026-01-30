@@ -1,14 +1,24 @@
 ﻿@page "/AppsList"
+@using VersioningAppBlazorServer.Components.Pages.Branches.Services
 
 @inject IVersioningService VersioningService
 @inject NotificationService NotificationService
 @inject DialogService dialogService
 @inject NavigationManager Navigation
+@inject IBranchesService BranchesService
 
 @rendermode InteractiveServer
 
 <PageBody>
     <Body>
+        <RadzenRow>
+            <RadzenColumn Size="6">
+                <VersioningAppBlazorServer.Components.Pages.Branches.Components.BranchPick BranchesItems="branchesItems" OnAssignBranchId="OnChangeBranch" LabelText="Select Branch" />
+            </RadzenColumn>
+            <RadzenColumn Size="6">
+                <VersioningAppBlazorServer.Components.Pages.Branches.Components.BranchPick BranchesItems="toProdChooseBranchesItems" OnAssignBranchId="OnChangeProductionBranch" LabelText="Select Production Branch (optional)" />
+            </RadzenColumn>
+        </RadzenRow>
         @if (Applications?.Count() > 0)
         {
             <RadzenRow>
@@ -58,40 +68,25 @@
 
 @code {
     private List<AppWithLastAndProductVersion>? Applications { get; set; } = null;
+    private List<ApplicationDTO>? ApplicationsOfBranch { get; set; } = null;
 
     private int rowIndexToBgColor { get; set; } = 0;
 
+    private List<DropDownItem> branchesItems = [];
+    private List<DropDownItem> toProdChooseBranchesItems = [];
+
+    private int? SelectedBranchId { get; set; } = null;
+
     protected override async Task OnInitializedAsync()
     {
-        var applications = await VersioningService.GetAllApplications();
-        if (applications.IsSuccess)
+        var allBranchNamesResult = await BranchesService.GetAllBranchesNames();
+        if (allBranchNamesResult.IsSuccess)
         {
-            var orderedAppsByName = applications.Value?.OrderBy(x => x.Name).ToList().ConvertAll(Copies.Copy);
-            Applications = new List<AppWithLastAndProductVersion>();
-            foreach (var item in orderedAppsByName ?? [])
-            {
-                var lastVersion = item.Versions.OrderByDescending(x => x.Id).ElementAtOrDefault(0); // lastordefault seems have bug when browser back to this page
-                var prodVersion = item.Versions.FirstOrDefault(x => x.IsProduction == true);
-
-                Applications.Add(new AppWithLastAndProductVersion()
-                    {
-                        LastVersion = lastVersion,
-                        ProductionVersion = prodVersion,
-                        Description = item.Description,
-                        Id = item.Id,
-                        Name = item.Name,
-                        Versions = item.Versions
-                    });
-            }
+            branchesItems = allBranchNamesResult.Value ?? [];
         }
         else
         {
-            NotificationService.Notify(new NotificationMessage
-                {
-                    Severity = NotificationSeverity.Error,
-                    Detail = applications.ErrorData?.Description ?? "Unknown error",
-                    Duration = 5000
-                });
+            ErrorNotify(allBranchNamesResult.ErrorData?.Description);
         }
         await base.OnInitializedAsync();
     }
@@ -113,5 +108,87 @@
     private void NavigateToVersion(AppVersionDTO versionDto)
     {
         Navigation.NavigateTo($"AppVersionView/{versionDto.AppId}/{versionDto.Id}");
+    }
+
+    private async Task OnChangeBranch(int branchId)
+    {
+        Applications = new List<AppWithLastAndProductVersion>();
+        toProdChooseBranchesItems = branchesItems.Where(x => x.Id != branchId).ToList().ConvertAll(Copies.Copy);
+
+        SelectedBranchId = branchId;
+
+        var applications = await VersioningService.GetAllApplicationsOfBranch(branchId);
+        if (applications.IsSuccess)
+        {
+            ApplicationsOfBranch = applications.Value?.OrderBy(x => x.Name).ToList().ConvertAll(Copies.Copy);
+
+            foreach (var item in ApplicationsOfBranch ?? [])
+            {
+                var lastVersion = item?.Versions.OrderByDescending(x => x.Id).ElementAtOrDefault(0);
+                Applications.Add(new AppWithLastAndProductVersion()
+                {
+                    LastVersion = lastVersion,
+                    ProductionVersion = null,
+                    Description = item!.Description,
+                    Id = item.Id,
+                    Name = item.Name,
+                    Versions = item.Versions
+                });
+            }
+        }
+        else
+        {
+            ErrorNotify(applications.ErrorData?.Description);
+        }
+    }
+
+    private async Task OnChangeProductionBranch(int branchId)
+    {
+        if (!ApplicationsOfBranch?.Any() ?? false)
+            return;
+
+        var appsIds = Applications?.Select(x => x.Id).ToList() ?? [];
+
+        var applicationsOfProd = await VersioningService.GetAllApplicationsVersionsOfAppsIdsAndBranchId(appsIds, branchId);
+        if (applicationsOfProd.IsSuccess)
+        {
+            var orderedAppsByNameOfProd = applicationsOfProd.Value?.OrderBy(x => x.Version).ToList().ConvertAll(Copies.Copy);
+
+            if (Applications is null || (Applications is not null && Applications.Count == 0))
+                Applications = [];
+
+            foreach (var item in Applications ?? [])
+            {
+                var prodVersion = new AppVersionDTO();
+
+                foreach (var appVer in item.Versions)
+                {
+                    var version = orderedAppsByNameOfProd?.FirstOrDefault(x => x.AppId == item.Id && x.IsProduction == true);
+                    if (version is not null)
+                    {
+                        if(item.LastVersion?.Id == version.Id)
+                        {
+                            item.LastVersion = version;
+                        }
+                        item.ProductionVersion = version;
+                        break;
+                    }
+                }
+            }
+        }
+        else
+        {
+            ErrorNotify(applicationsOfProd.ErrorData?.Description);
+        }
+    }
+
+    private void ErrorNotify(string? error)
+    {
+        NotificationService.Notify(new NotificationMessage
+        {
+            Severity = NotificationSeverity.Error,
+            Detail = error ?? "NO_ERROR_FIX_ME",
+            Duration = 3000
+        });
     }
 }

@@ -1,0 +1,164 @@
+﻿@page "/NewBranch"
+@using VersioningAppBlazorServer.Components.Pages.Branches.Models
+@using VersioningAppBlazorServer.Models.UI
+@rendermode InteractiveServer
+
+@inject IBranchesService BranchesService
+@inject NavigationManager Navigation
+@inject NotificationService NotificationService
+
+<PageBody>
+    <Body>
+        <RadzenTemplateForm TItem="BranchDto" Visible="@(NewBranchModel != null)"
+                            Data=@NewBranchModel Submit=@(async (BranchDto args) => { await AddButtonClick(args); })>
+            <RadzenStack Orientation="Orientation.Vertical"
+                         JustifyContent="JustifyContent.Normal">
+
+                <h3>Add new Branch</h3>
+                <RadzenRow AlignItems="AlignItems.Normal"
+                           JustifyContent="JustifyContent.Left">
+                    <RadzenColumn Size="12" SizeMD="8" SizeLG="4">
+                        <RadzenCard>
+                            <RadzenStack Orientation="Orientation.Vertical"
+                                         JustifyContent="JustifyContent.Normal">
+                                <RadzenLabel Text="(Uppercase, min 3, max 30, allowed special chars space, _ )" />
+                                <RadzenFormField @onclick="() => FocusInputAddOrEdit(AppNameRadzenTextBox)"
+                                                 Text="Name" Variant="Variant.Outlined" Class="rz-color-base-500">
+                                    <RadzenTextBox @ref="AppNameRadzenTextBox" @bind-Value="NewBranchModel!.Name" Name="AppName" />
+                                </RadzenFormField>
+                                <RadzenRequiredValidator Component="AppName" Text="Enter the name" Popup=false Style="" />
+                                <RadzenRegexValidator Component="AppName" Text="Enter a valid name" Pattern="@ValidationRegex.APP_NAME_REGEX" Popup=false Style="" />
+                            </RadzenStack>
+                        </RadzenCard>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeLG="6" SizeXL="4">
+                        <RadzenCard>
+                            <RadzenStack Orientation="Orientation.Vertical"
+                                         JustifyContent="JustifyContent.Normal">
+                                <RadzenLabel Text="Short description of the application" />
+                                <RadzenFormField Text="Description" Variant="Variant.Outlined" Class="rz-color-base-500">
+                                    <RadzenTextArea @bind-Value=@NewBranchModel!.Description
+                                                    @oninput="@(args => NewBranchModel!.Description = $"{args.Value}")"
+                                                    Name="AppDescription"
+                                                    MaxLength="@maxLength" Style="width: 100%" aria-label="application note here" />
+
+                                </RadzenFormField>
+                                <span style="font-style: italic;">@($"{NewBranchModel!.Description.Length}/{maxLength}")</span>
+                                <RadzenRequiredValidator Component="AppDescription" Text="Enter the description" Popup=false Style="" />
+                            </RadzenStack>
+                        </RadzenCard>
+                    </RadzenColumn>
+                    <RadzenColumn Size="12" SizeLG="6" SizeXL="4">
+                        <RadzenCard>
+                            <RadzenStack Orientation="Orientation.Vertical">
+                                <RadzenLabel Text="parent branch" />
+                                <RadzenDropDown @bind-Value=@selectedBranchIdDummy Change="@(args => OnChangeParentBranch(args))"
+                                                Data=@branchesItems
+                                                AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                                TextProperty="@nameof(DropDownItem.Value)"
+                                                ValueProperty="@nameof(DropDownItem.Id)" Style="width: 100%; max-width: 400px;" Name="DropDownSelectApp" />
+
+                                @if (selectedParentBranch is not null)
+                                {
+                                    <RadzenLabel Text="@($"Parent branch {selectedParentBranch.Name}")" class="rz-ms-2" />
+                                }
+                            </RadzenStack>
+                        </RadzenCard>
+                    </RadzenColumn>
+                </RadzenRow>
+
+                <RadzenColumn>
+                    <RadzenButton ButtonType="ButtonType.Submit" ButtonStyle="ButtonStyle.Primary">
+                        Add
+                    </RadzenButton>
+                </RadzenColumn>
+            </RadzenStack>
+        </RadzenTemplateForm>
+    </Body>
+</PageBody>
+
+@code {
+    private BranchDto NewBranchModel { get; set; } = new();
+
+    private const int maxLength = 200;
+
+    private RadzenTextBox AppNameRadzenTextBox { get; set; } = new();
+
+    private IList<BranchDto> Branches { get; set; } = [];
+
+    private List<DropDownItem> branchesItems = [];
+    private int? selectedBranchIdDummy;
+
+    private BranchDto? selectedParentBranch { get; set; } = null;
+
+    protected async Task AddButtonClick(BranchDto args)
+    {
+        try
+        {
+            var newBranch = await BranchesService.AddNewBranch(NewBranchModel);
+            if (newBranch.IsSuccess && newBranch.Value > 0)
+                Navigation.NavigateTo($"BranchesList");
+            else
+                ErrorNotify(newBranch.ErrorData?.Description);
+        }
+        catch (Exception ex)
+        {
+            ErrorNotify(ex.Message);
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var branchList = await BranchesService.GetAllBranches();
+        if (branchList.IsSuccess)
+        {
+            Branches = branchList.Value ?? [];
+        }
+
+        var allBranchNamesResult = await BranchesService.GetAllBranchesNames();
+        if (allBranchNamesResult.IsSuccess)
+            branchesItems = allBranchNamesResult.Value ?? [];
+        else
+            ErrorNotify(allBranchNamesResult.ErrorData?.Description);
+
+        await base.OnInitializedAsync();
+    }
+
+    private void ErrorNotify(string? error)
+    {
+        NotificationService.Notify(new NotificationMessage
+        {
+            Severity = NotificationSeverity.Error,
+            Detail = error ?? "NO_ERROR_FIX_ME",
+            Duration = 3000
+        });
+    }
+
+    private void SuccessNotify(string msg)
+    {
+        NotificationService.Notify(new NotificationMessage
+        {
+            Severity = NotificationSeverity.Success,
+            Detail = msg,
+            Duration = 3000
+        });
+    }
+
+    private void FocusInputAddOrEdit(RadzenTextBox input)
+    {
+        input.Element.FocusAsync();
+    }
+
+    private void OnChangeParentBranch(object value)
+    {
+        if (value is int branchId)
+        {
+            var branch = Branches.FirstOrDefault(x => x.Id == branchId);
+            if (branch != null)
+            {
+                selectedParentBranch = branch;
+                NewBranchModel.Parent = branch;
+            }
+        }
+    }
+}

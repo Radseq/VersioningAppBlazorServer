@@ -1,0 +1,85 @@
+﻿@page "/BranchesList"
+@using Models;
+
+@inject IBranchesService BranchesService
+@inject NotificationService NotificationService
+@inject DialogService dialogService
+@inject NavigationManager Navigation
+
+@rendermode InteractiveServer
+
+<PageBody>
+    <Body>
+        @if (Branches?.Any() == true)
+        {
+            <RadzenRow>
+                <RadzenColumn Size="12">
+                    <RadzenDataGrid Data="@Branches" AllowVirtualization="true"
+                                    AllowAlternatingRows="false"
+                                    AllowFiltering="true" FilterPopupRenderMode="PopupRenderMode.OnDemand"
+                                    FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                                    LogicalFilterOperator="LogicalFilterOperator.Or"
+                                    TItem="BranchDto"
+                                    AllowSorting="true" ColumnWidth="100px">
+                        <Columns>
+                            <RadzenDataGridColumn Property="@nameof(BranchDto.Name)" Title="Name" MinWidth="170px" />
+                            <RadzenDataGridColumn Property="@nameof(BranchDto.Description)" Title="Description" MinWidth="170px" />
+                            <RadzenDataGridColumn Title="Children branch" MinWidth="170px">
+                                <Template Context="branch">
+                                    @if (branch.Childrens != null)
+                                    {
+                                        <RadzenListBox Disabled
+                                                       Data="branch.Childrens"
+                                                       TValue="int"
+                                                       TextProperty="@nameof(BranchDto.Name)"
+                                                       ValueProperty="@nameof(BranchDto.Id)"
+                                                       Style="width: 100%; max-width: 200px; height: 100px"
+                                                       InputAttributes="@(new Dictionary<string,object>(){{ "aria-label", "select company" }})" />
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+                            <RadzenDataGridColumn Title="Parent branch" MinWidth="170px">
+                                <Template Context="branch">
+                                    @if (branch.Parent != null)
+                                    {
+                                        <RadzenText Text="@branch.Parent.Name" />
+                                    }
+                                </Template>
+                            </RadzenDataGridColumn>
+                        </Columns>
+                    </RadzenDataGrid>
+                </RadzenColumn>
+            </RadzenRow>
+        }
+    </Body>
+</PageBody>
+
+@code {
+    private IList<BranchDto>? Branches { get; set; } = null;
+
+    private int rowIndexToBgColor { get; set; } = 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var branchList = await BranchesService.GetAllBranches();
+        if (branchList.IsSuccess && branchList.Value?.Count > 0)
+        {
+            Branches = branchList.Value;
+        }
+        else
+        {
+            NotificationService.Notify(new NotificationMessage
+            {
+                Severity = NotificationSeverity.Error,
+                Detail = branchList.ErrorData?.Description ?? "Unknown error",
+                Duration = 5000
+            });
+        }
+        await base.OnInitializedAsync();
+    }
+
+    // private void NavigateToBranch(BranchDto branch)
+    // {
+    //     Navigation.NavigateTo($"Branch/{branch.Id}");
+    // }
+}

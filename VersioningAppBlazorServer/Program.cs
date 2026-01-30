@@ -3,6 +3,7 @@ using VersioningAppBlazorServer.Services.Versioning;
 using VersioningAppBlazorServer.Services;
 using Radzen;
 using EFDataAccessLib;
+using VersioningAppBlazorServer.Components.Pages.Branches.Services;
 
 namespace VersioningAppBlazorServer;
 
@@ -24,6 +25,8 @@ public class Program
 
 
         services.AddTransient<IVersioningService, VersioningService>();
+
+        services.AddTransient<IBranchesService, BranchesService>();
 
         services.AddMemoryCache();
         services.AddSingleton<ICacheService, CacheService>();

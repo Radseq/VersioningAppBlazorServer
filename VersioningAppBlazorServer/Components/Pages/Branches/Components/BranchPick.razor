@@ -1,0 +1,32 @@
+﻿@if (BranchesItems.Count > 0)
+{
+    <RadzenStack Orientation="Orientation.Vertical">
+        <RadzenLabel Text=@LabelText />
+        <RadzenDropDown @bind-Value=@selectedBranchIdDummy Change="@(args => OnChangeBranch(args))"
+                        Data=@BranchesItems
+                        AllowFiltering="true" FilterCaseSensitivity="FilterCaseSensitivity.CaseInsensitive"
+                        TextProperty="@nameof(DropDownItem.Value)"
+                        ValueProperty="@nameof(DropDownItem.Id)" Style="width: 100%; max-width: 400px;" Name="DropDownSelectApp" />
+    </RadzenStack>
+}
+
+@code {
+    [Parameter]
+    public string LabelText { get; set; } = "Assign to branch";
+
+    [Parameter]
+    public IList<DropDownItem> BranchesItems { get; set; } = [];
+
+    [Parameter]
+    public EventCallback<int> OnAssignBranchId { get; set; }
+
+    private int? selectedBranchIdDummy;
+
+    private void OnChangeBranch(object value)
+    {
+        if (value is int branchId)
+        {
+            OnAssignBranchId.InvokeAsync(branchId);
+        }
+    }
+}

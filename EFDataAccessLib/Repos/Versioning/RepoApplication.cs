@@ -39,13 +39,19 @@ public class RepoApplication : IRepoApplication
     {
         return await dataContext.Applications.Include(x => x.AppVersions).ThenInclude(x => x.CompatibilitySourceVersions).ToListAsync();
     }
+
+    public async Task<IEnumerable<Application>> GetAllSimpleByIds(List<int> manyList)
+    {
+        return await dataContext.Applications.Where(i => manyList.Contains(i.Id)).ToListAsync();
+    }
+
     public async Task<Application?> GetByIdAsync(int id)
     {
-        return await dataContext.Applications.Include(x => x.AppVersions).FirstOrDefaultAsync(x => x.Id == id);
+        return await dataContext.Applications.Include(a => a.AppVersions).ThenInclude(b => b.Branches).FirstOrDefaultAsync(x => x.Id == id);
     }
     public async Task<IEnumerable<Application>> GetManyAsync(List<int> manyList)
     {
-        return await dataContext.Applications.Where(i => manyList.Contains(i.Id)).ToListAsync();
+        return await dataContext.Applications.Include(a => a.Branches).Where(i => manyList.Contains(i.Id)).ToListAsync();
     }
 
     public async Task<IEnumerable<Application>> GetWhereAsync(Expression<Func<Application, bool>> predicate)

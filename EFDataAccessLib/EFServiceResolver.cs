@@ -1,5 +1,6 @@
 ﻿using EFDataAccessLib.DataAccess;
 using EFDataAccessLib.Repos;
+using EFDataAccessLib.Repos.Branches;
 using EFDataAccessLib.Repos.Versioning;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,6 +23,9 @@ public static class EFServiceResolver
         services.AddTransient<IRepoAppVersion, RepoAppVersion>();
         services.AddTransient<IRepoAppCompatibility, RepoAppCompatibility>();
 
+        services.AddTransient<IRepoBranch, RepoBranch>();
+        services.AddTransient<IRepoAppVersionBranch, RepoAppVersionBranch>();
+        services.AddTransient<IRepoApplicationBranch, RepoApplicationBranch>();
 
         services.AddTransient<IRawSql, RawSql>();
 

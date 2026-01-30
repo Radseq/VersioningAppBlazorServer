@@ -17,4 +17,6 @@ public class Application
     public string? Description { get; set; }
 
     public IList<AppVersion> AppVersions { get; set; } = [];
+
+    public IList<ApplicationBranch> Branches { get; set; } = [];
 }

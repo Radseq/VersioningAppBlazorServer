@@ -1,4 +1,5 @@
 ﻿using VersioningAppBlazorServer.Models;
+using VersioningAppBlazorServer.Models.UI;
 
 namespace VersioningAppBlazorServer.Utils;
 
@@ -36,6 +37,7 @@ public static class Copies
             Patch = appVersion.Patch,
             IsProduction = appVersion.IsProduction,
             Description = appVersion.Description,
+            BranchId = appVersion.BranchId,
             Compatibilities = appVersion.Compatibilities.ConvertAll(Copy)
         };
     }
@@ -47,6 +49,15 @@ public static class Copies
             VersionId = appCompatibility.VersionId,
             CompatibleWithVersionId = appCompatibility.CompatibleWithVersionId,
             Id = appCompatibility.Id
+        };
+    }
+
+    public static DropDownItem Copy(DropDownItem downItem)
+    {
+        return new DropDownItem()
+        {
+            Id = downItem.Id,
+            Value = downItem.Value
         };
     }
 }

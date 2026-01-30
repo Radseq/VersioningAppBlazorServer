@@ -12,4 +12,6 @@ public class AppVersionDTO
 
     public string Version => $"{Major}.{Minor}.{Patch} {(IsProduction ? "©" : "")}";
     public List<AppCompatibilityDTO> Compatibilities { get; set; } = [];
+
+    public int BranchId { get; set; } = -1;
 }

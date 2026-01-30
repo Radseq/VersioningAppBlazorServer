@@ -26,6 +26,19 @@ public class ProgDbContext : DbContext
             .HasIndex(a => a.Name)
             .IsUnique();
 
+        modelBuilder.Entity<ApplicationBranch>(eb =>
+        {
+            eb.HasKey(x => new { x.ApplicationId, x.BranchId });
+
+            eb.HasOne(x => x.Application)
+              .WithMany(a => a.Branches)
+              .HasForeignKey(x => x.ApplicationId);
+
+            eb.HasOne(x => x.Branch)
+              .WithMany(b => b.Applications)
+              .HasForeignKey(x => x.BranchId);
+        });
+
         modelBuilder.Entity<AppVersion>()
             .HasIndex(av => new { av.ApplicationId, av.Major, av.Minor, av.Patch })
             .IsUnique();
@@ -53,6 +66,30 @@ public class ProgDbContext : DbContext
             .WithMany(av => av.CompatibilityTargetVersions)
             .HasForeignKey(ac => ac.TargetVersionId)
             .OnDelete(DeleteBehavior.Restrict); // Prevent multiple cascade paths issue
+
+
+        modelBuilder.Entity<AppVersionBranch>(eb =>
+        {
+            // Join table key
+            eb.HasKey(x => new { x.BranchId, x.AppVersionId });
+
+            // "Version exists on branch"
+            eb.HasOne(x => x.Branch)
+              .WithMany(b => b.AppVersions)
+              .HasForeignKey(x => x.BranchId)
+              .OnDelete(DeleteBehavior.Cascade);
+
+            eb.HasOne(x => x.AppVersion)
+              .WithMany(v => v.Branches)
+              .HasForeignKey(x => x.AppVersionId)
+              .OnDelete(DeleteBehavior.Cascade);
+
+            // Provenance: promoted-from (no inverse collection)
+            eb.HasOne(x => x.PromotedFromBranch)
+              .WithMany()
+              .HasForeignKey(x => x.PromotedFromBranchId)
+              .OnDelete(DeleteBehavior.Restrict);
+        });
     }
 
 
@@ -62,4 +99,7 @@ public class ProgDbContext : DbContext
 
     public DbSet<Application> Applications { get; set; }
 
+    public DbSet<Branch> Branch { get; set; }
+    public DbSet<AppVersionBranch> AppVersionBranch { get; set; }
+    public DbSet<ApplicationBranch> ApplicationBranch { get; set; }
 }

@@ -33,6 +33,7 @@ public partial class ErrorList
     public const string _304 = "304 Failed to retrieve all application versions";
     public const string _305 = "305 Failed to download all changelogs for the given version.";
     public const string _306 = "306 Failed to set production flag";
+    public const string _307 = "307 Failed to add version to application, version branch is diffrent than application branch";
 
     // 400 application version compatibilities
     public const string _401 = "401 Failed to add a compatible version to the specified version";
@@ -42,6 +43,10 @@ public partial class ErrorList
     public const string _405 = "405 Failed to find the old compatibility version.";
     public const string _406 = "406 Failed to find the new compatibility version";
     public const string _407 = "407 Failed to update the old compatibility version to the new one.";
+
+    public const string _500 = "500 Failed to set production flag, branch @0@ don't have app @1@, first add @1@ to branch @0@";
+
+    public const string _600 = "600 Failed to add version also to branch @0@, first add @1@ to branch @0@";
 }
 
 public partial class ErrorList : IErrorList

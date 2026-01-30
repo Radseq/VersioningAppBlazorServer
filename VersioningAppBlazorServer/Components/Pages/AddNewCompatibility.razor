@@ -155,6 +155,14 @@
     {
         if (value is int appId)
         {
+            ApplicationsToPickUp.Clear();
+
+            var apps = await VersioningService.GetAllApplicationsForCompatibilities(appId);
+            if (apps.IsSuccess)
+                Applications = apps.Value ?? [];
+            else
+                ErrorNotify(apps.ErrorData?.Description);
+
             var app = await VersioningService.GetApplicationById(appId);
             if (app.IsSuccess)
                 selectedApp = app.Value;
@@ -226,12 +234,6 @@
             ApplicationNames = allAppsNamesResult.Value ?? [];
         else
             ErrorNotify(allAppsNamesResult.ErrorData?.Description);
-
-        var apps = await VersioningService.GetAllApplications();
-        if (apps.IsSuccess)
-            Applications = apps.Value ?? [];
-        else
-            ErrorNotify(apps.ErrorData?.Description);
 
         await base.OnInitializedAsync();
     }

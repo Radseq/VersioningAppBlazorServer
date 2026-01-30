@@ -38,21 +38,35 @@
 
     private bool _initialized = false;
 
+    private int _prevMajorMin;
+    private int _prevMinorMin;
+    private int _prevPatchMin;
+
     public (int Major, int Minor, int Patch) GetSelectedVersion()
     {
         return (Major, Minor, Patch);
     }
 
-    protected override void OnInitialized()
+    protected override void OnParametersSet()
     {
-        base.OnInitialized();
-        if (!_initialized)
+        // First run OR app changed mins => reset component state
+        if (!_initialized ||
+            _prevMajorMin != MajorMin ||
+            _prevMinorMin != MinorMin ||
+            _prevPatchMin != PatchMin)
         {
-            Major = MajorMin;
-            Minor = MinorMin;
-            Patch = PatchMin;
+            Major = NewMajor = MajorMin;
+            Minor = NewMinor = MinorMin;
+            Patch = NewPatch = PatchMin;
+
+            _prevMajorMin = MajorMin;
+            _prevMinorMin = MinorMin;
+            _prevPatchMin = PatchMin;
+
             _initialized = true;
         }
+
+        base.OnParametersSet();
     }
 
     private void HandleMajorVersionChange()

@@ -1,0 +1,179 @@
+﻿@page "/AssignAppToBranch"
+@using VersioningAppBlazorServer.Utils
+
+@inject NotificationService NotificationService
+@inject IBranchesService BranchesService
+@inject IVersioningService VersioningService
+@inject NavigationManager Navigation
+
+@rendermode InteractiveServer
+
+<PageBody>
+    <Body>
+        <RadzenStack Orientation="Orientation.Vertical"
+                     JustifyContent="JustifyContent.Normal" Gap="0.5rem" class="">
+
+            <h3>AssignAppToBranch</h3>
+
+            <VersioningAppBlazorServer.Components.Pages.Branches.Components.BranchPick BranchesItems="branchesItems" OnAssignBranchId="OnChangeBranch" />
+
+            @if (ApplicationsToPickUp.Count > 0)
+            {
+
+                <RadzenDropDown Placeholder="Select app" AllowClear="true" Change="@(args => OnSelectAppToPickUp(args))" TValue="ApplicationDTO"
+                                Data=@ApplicationsToPickUp TextProperty="Name" Disabled="@(ApplicationsToPickUp == null || !ApplicationsToPickUp.Any())"
+                                style="width:100%" />
+
+            }
+
+            @if (ApplicationsPicked.Count > 0)
+            {
+                <RadzenText Text="@($"This apps will be assing to branch {SelectedBranchName}")" />
+                <RadzenDataGrid AllowAlternatingRows="false" AllowFiltering="true"
+                                AllowPaging="true" AllowSorting="true" EditMode="DataGridEditMode.Single"
+                                Data="@ApplicationsPicked" TItem="DropDownItem" ColumnWidth="200px">
+                    <Columns>
+                        <RadzenDataGridColumn TItem="DropDownItem" Property="Value" Filterable="false" Title="Login" />
+                        <RadzenDataGridColumn TItem="DropDownItem" Context="DropDownItem" Filterable="false" Sortable="false"
+                                              TextAlign="TextAlign.Center" Frozen="true" FrozenPosition="FrozenColumnPosition.Right"
+                                              Title="Akcje" Width="70px">
+                            <Template Context="DropDownItem">
+                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Variant="Variant.Flat"
+                                              Shade="Shade.Lighter" Size="ButtonSize.Medium" class="my-1 ms-1"
+                                              Click="@(args => OnDeleteAppPicked(DropDownItem))" @onclick:stopPropagation="true">
+                                </RadzenButton>
+                            </Template>
+                        </RadzenDataGridColumn>
+                    </Columns>
+                </RadzenDataGrid>
+
+                <RadzenButton Text="Save" Click="OnBtnSaveClick" />
+            }
+        </RadzenStack>
+    </Body>
+</PageBody>
+@code {
+    private List<DropDownItem> branchesItems = [];
+
+    private IList<ApplicationDTO> Applications { get; set; } = [];
+
+    private IList<ApplicationDTO> ApplicationsToPickUp { get; set; } = [];
+    private IList<DropDownItem> ApplicationsPicked { get; set; } = [];
+
+    private string? SelectedBranchName { get; set; } = null;
+    private int? SelectedBranchId { get; set; } = null;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var allBranchNamesResult = await BranchesService.GetAllBranchesNames();
+        if (allBranchNamesResult.IsSuccess)
+            branchesItems = allBranchNamesResult.Value ?? [];
+        else
+            ErrorNotify(allBranchNamesResult.ErrorData?.Description);
+
+        await base.OnInitializedAsync();
+    }
+
+    private void ErrorNotify(string? error, int duration = 3000)
+    {
+        NotificationService.Notify(new NotificationMessage
+        {
+            Severity = NotificationSeverity.Error,
+            Detail = error ?? "NO_ERROR_FIX_ME",
+            Duration = duration
+        });
+    }
+
+    private async Task OnChangeBranch(int branchId)
+    {
+        ApplicationsPicked.Clear();
+
+        var selectedBranch = branchesItems.FirstOrDefault(x => x.Id == branchId);
+
+        SelectedBranchName = selectedBranch?.Value;
+        SelectedBranchId = selectedBranch?.Id;
+
+        var allAppsNamesResult = await VersioningService.GetAppsNotAssignToShopId(branchId);
+        if (allAppsNamesResult.IsSuccess)
+        {
+            var loadedApps = allAppsNamesResult.Value ?? [];
+            Applications = loadedApps.ToList();
+            ApplicationsToPickUp = loadedApps.ToList().ConvertAll(Copies.Copy) ?? [];
+        }
+        else
+            ErrorNotify(allAppsNamesResult.ErrorData?.Description);
+    }
+
+    private void OnSelectAppToPickUp(object? value)
+    {
+        if (value is ApplicationDTO app)
+        {
+            ApplicationsToPickUp.Remove(app);
+
+            ApplicationsPicked.Add(new DropDownItem()
+            {
+                Id = app.Id,
+                Value = app.Name
+            });
+        }
+
+        StateHasChanged();
+    }
+
+    private void OnDeleteAppPicked(DropDownItem appPicked)
+    {
+        ApplicationsPicked.Remove(appPicked);
+
+        var app = Applications.FirstOrDefault(x => x.Id == appPicked.Id);
+        if (app != null)
+            ApplicationsToPickUp.Add(Copies.Copy(app));
+
+        SortApplicationsToPickUp();
+
+        StateHasChanged();
+    }
+
+
+    private void SortApplicationsToPickUp()
+    {
+        ApplicationsToPickUp = ApplicationsToPickUp.OrderByDescending(x => x.Id).ToList();
+    }
+
+    private async Task OnBtnSaveClick()
+    {
+        try
+        {
+            if (SelectedBranchId.HasValue == false || ApplicationsPicked.Count == 0)
+                return;
+
+            var result = await BranchesService.AssignAppsToBranchId(SelectedBranchId.Value, ApplicationsPicked.Select(x => x.Id).ToList());
+            if (result.IsSuccess)
+            {
+                // Applications.Clear();
+
+                // ApplicationsToPickUp.Clear();
+                // ApplicationsPicked.Clear();
+
+                // SelectedBranchName = null;
+                // SelectedBranchId = null;
+
+                // NotificationService.Notify(new NotificationMessage
+                // {
+                //     Severity = NotificationSeverity.Success,
+                //     Detail = "Sucessfully assign apps to selected brasnch",
+                //     Duration = 3000
+                // });
+                Navigation.NavigateTo($"/");
+            }
+            else
+            {
+                ErrorNotify(result.ErrorData?.Description, 6000);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+            ErrorNotify("Cant assign apps to branch");
+        }
+    }
+}

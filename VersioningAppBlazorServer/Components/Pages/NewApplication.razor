@@ -1,9 +1,11 @@
 ﻿@page "/NewApplication"
+@using VersioningAppBlazorServer.Components.Pages.Branches.Services
 @rendermode InteractiveServer
 
 @inject IVersioningService VersioningService
 @inject NavigationManager Navigation
 @inject NotificationService NotificationService
+@inject IBranchesService BranchesService
 
 <PageBody>
     <Body>
@@ -48,13 +50,15 @@
                     </RadzenColumn>
                 </RadzenRow>
 
+                <VersioningAppBlazorServer.Components.Pages.Branches.Components.BranchPick BranchesItems="branchesItems" OnAssignBranchId="OnChangeBranch" />
+
                 <RadzenRow>
                     <RadzenCheckBox @bind-Value=@IncludeVersion Name="AddVersionCheckBox" TValue="bool" />
                     <RadzenLabel Text="Add Version" Component="AddVersionCheckBox" class="rz-ms-2" />
                 </RadzenRow>
                 @if (IncludeVersion)
                 {
-                    <VersioningAppBlazorServer.Components.VersioningComp.NewVersion Applications="Applications"
+                    <VersioningAppBlazorServer.Components.VersioningComp.NewVersion AppsForCompatibilities="Applications"
                                                                                     MinMajor="1"
                                                                                     MinMinor="0"
                                                                                     MinPatch="0"
@@ -83,6 +87,8 @@
     private RadzenTextBox AppNameRadzenTextBox { get; set; } = new();
 
     public bool IncludeVersion { get; set; } = false;
+
+    private List<DropDownItem> branchesItems = [];
 
     protected async Task AddButtonClick(ApplicationDTO args)
     {
@@ -130,31 +136,42 @@
 
         Applications = Applications.Where(x => x.Versions.Count > 0).ToList().ConvertAll(Copies.Copy);
 
+        var allBranchNamesResult = await BranchesService.GetAllBranchesNames();
+        if (allBranchNamesResult.IsSuccess)
+            branchesItems = allBranchNamesResult.Value ?? [];
+        else
+            ErrorNotify(allBranchNamesResult.ErrorData?.Description);
+
         await base.OnInitializedAsync();
     }
 
     private void ErrorNotify(string? error)
     {
         NotificationService.Notify(new NotificationMessage
-            {
-                Severity = NotificationSeverity.Error,
-                Detail = error ?? "NO_ERROR_FIX_ME",
-                Duration = 3000
-            });
+        {
+            Severity = NotificationSeverity.Error,
+            Detail = error ?? "NO_ERROR_FIX_ME",
+            Duration = 3000
+        });
     }
 
     private void SuccessNotify(string msg)
     {
         NotificationService.Notify(new NotificationMessage
-            {
-                Severity = NotificationSeverity.Success,
-                Detail = msg,
-                Duration = 3000
-            });
+        {
+            Severity = NotificationSeverity.Success,
+            Detail = msg,
+            Duration = 3000
+        });
     }
 
     private void FocusInputAddOrEdit(RadzenTextBox input)
     {
         input.Element.FocusAsync();
+    }
+
+    private void OnChangeBranch(int branchId)
+    {
+        NewApplicationToCreate.BranchId = branchId;
     }
 }

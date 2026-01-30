@@ -1,7 +1,11 @@
-﻿@inject NavigationManager Navigation
+﻿@using VersioningAppBlazorServer.Components.Pages.Branches.Models
+@using VersioningAppBlazorServer.Components.Pages.Branches.Services
+
+@inject NavigationManager Navigation
 @inject IVersioningService VersioningService
 @inject NotificationService NotificationService
 @inject DialogService dialogService
+@inject IBranchesService BranchesService
 
 @if (selectedApp != null && selectedAppVersion != null)
 {
@@ -23,19 +27,55 @@
         </RadzenColumn>
     </RadzenRow>
 
-    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
-                 JustifyContent="JustifyContent.Center" Gap="0.5rem" class="rz-pb-md-4 rz-pb-sm-2">
-        <RadzenButton ButtonStyle="ButtonStyle.Danger" Text="Delete application"
-                      Variant="Variant.Flat" Click="()=>DeleteAppButtonClick(selectedApp)" />
-        <RadzenButton ButtonStyle="ButtonStyle.Danger" Text="@($"Delete version {selectedAppVersion.Version}")"
-                      Variant="Variant.Flat" Click="()=>DeleteAppVersionButtonClick(selectedApp, selectedAppVersion)" />
-        <RadzenCheckBox @bind-Value=@IsProduction Name="IsProductionVersionCheckBox" TValue="bool"
-                        Change="(arg)=>SetProductionVersion(arg)" />
-        <RadzenLabel Text="Is production version(old versions will set to false)"
-                     Component="IsProductionVersionCheckBox" class="rz-ms-2" />
-    </RadzenStack>
 
-    <RadzenButton Text="Show Graph" Click="()=>ShowGraph(selectedApp.Id, selectedAppVersion.Id)" />
+    <RadzenRow AlignItems="AlignItems.Center"
+               JustifyContent="JustifyContent.Center" Gap="0.5rem" class="rz-pb-md-4 rz-pb-sm-2">
+        <RadzenColumn Size="6">
+            @if (branchesOfVersionItems.Count > 0)
+            {
+                <div style="display:flex; flex-direction:column; gap:.25rem;">
+                    <RadzenLabel Text="This version is in branches:" />
+                    <RadzenListBox Disabled
+                                   Data="branchesOfVersionItems"
+                                   TValue="int"
+                                   TextProperty="@nameof(BranchDto.Name)"
+                                   ValueProperty="@nameof(BranchDto.Id)"
+                                   Style="width: 100%; max-width: 200px; height: 100px"
+                                   InputAttributes="@(new Dictionary<string,object>(){{ "aria-label", "select branch" }})" />
+                </div>
+            }
+        </RadzenColumn>
+        <RadzenColumn Size="6">
+            @if (selectedAppVersion.IsProduction)
+            {
+                <RadzenRow AlignItems="AlignItems.Center"
+                           JustifyContent="JustifyContent.Center" Gap="0.5rem" class="rz-pb-md-4 rz-pb-sm-2">
+                    <strong><RadzenLabel Text="This version is production version!" class="rz-ms-2 rz-color-danger" /></strong>
+                </RadzenRow>
+            }
+
+
+            <RadzenCheckBox @bind-Value=@IsProduction Name="IsProductionVersionCheckBox" TValue="bool"
+                            Change="(arg)=>SetProductionVersion(arg)" />
+            <RadzenLabel Text="Is production version(old versions will set to false)"
+                         Component="IsProductionVersionCheckBox" class="rz-ms-2" />
+
+            <RadzenRow AlignItems="AlignItems.Center"
+                       JustifyContent="JustifyContent.Center" Gap="0.5rem" class="rz-pb-md-4 rz-pb-sm-2">
+
+                <RadzenButton ButtonStyle="ButtonStyle.Danger" Text="Delete application"
+                              Variant="Variant.Flat" Click="()=>DeleteAppButtonClick(selectedApp)" />
+                @if (selectedAppVersion.IsProduction == false)
+                {
+                    <RadzenButton ButtonStyle="ButtonStyle.Danger" Text="@($"Delete version {selectedAppVersion.Version}")"
+                                  Variant="Variant.Flat" Click="()=>DeleteAppVersionButtonClick(selectedApp, selectedAppVersion)" />
+                }
+            </RadzenRow>
+        </RadzenColumn>
+    </RadzenRow>
+
+
+    <RadzenButton Text="Show Graph" Click="() => ShowGraph(selectedApp.Id, selectedAppVersion.Id)" />
 
     <VersioningAppBlazorServer.Components.VersioningComp.ViewAppVersion ApplicationName="@selectedApp.Name"
                                                                         AppsViews=@CompatibleApplications
@@ -61,6 +101,8 @@
     public EventCallback<ApplicationDTO> DeleteApp { get; set; }
     [Parameter]
     public EventCallback<DeleteAppVersion> DeleteAppVersion { get; set; }
+    [Parameter]
+    public EventCallback<ApplicationDTO> OnProductionVersionChanged { get; set; }
 
     private bool IsProduction { get; set; } = false;
 
@@ -70,6 +112,10 @@
 
     private ApplicationDTO? selectedApp;
     private AppVersionDTO? selectedAppVersion;
+
+    private List<BranchDto> branchesOfVersionItems = [];
+
+    private List<DropDownItem> branchesItems = [];
 
     private async Task OnProcessVersionEvent(VersionEvent versionEvent)
     {
@@ -186,6 +232,18 @@
         else
             ErrorNotify(appsUsingThisVersion.ErrorData?.Description);
 
+        var versionBranches = await VersioningService.GetBranchesOfAppVersion(AppVersionId);
+        if (versionBranches.IsSuccess)
+        {
+            branchesOfVersionItems = versionBranches.Value ?? [];
+        }
+
+        var allBranchNamesResult = await BranchesService.GetAllBranchesNames();
+        if (allBranchNamesResult.IsSuccess)
+            branchesItems = allBranchNamesResult.Value ?? [];
+        else
+            ErrorNotify(allBranchNamesResult.ErrorData?.Description);
+
         await base.OnInitializedAsync();
     }
 
@@ -203,24 +261,24 @@
                 { "AppVersionId", versionId}
                                                                                                                                                     },
             options: new DialogOptions
-                {
-                    ShowTitle = false,
-                    Resizable = false,
-                    Draggable = false,
-                    Width = "auto",
-                    Height = "auto",
-                    CloseDialogOnOverlayClick = true
-                });
+            {
+                ShowTitle = false,
+                Resizable = false,
+                Draggable = false,
+                Width = "auto",
+                Height = "auto",
+                CloseDialogOnOverlayClick = true
+            });
 
     }
 
     private async Task DeleteAppVersionButtonClick(ApplicationDTO app, AppVersionDTO appVersion)
     {
         await DeleteAppVersion.InvokeAsync(new DeleteAppVersion()
-            {
-                App = app,
-                Version = appVersion
-            });
+        {
+            App = app,
+            Version = appVersion
+        });
     }
 
     private async Task SetProductionVersion(bool value)
@@ -238,21 +296,47 @@
         //IsProduction = selectedAppVersion.IsProduction;
         IsProduction = value;
 
-        var confirm = await ConfirmYesNo($"Are you sure you want to assign/remove the production flag for version " +
-        $"{selectedAppVersion?.Version} of application {selectedApp?.Name}? The previous version with this flag set will be changed to false.");
-        if (!confirm)
+        var dialogOptions = new DialogOptions()
+        {
+            Width = "40vw",
+            Resizable = true,
+            Draggable = true,
+            ShowClose = false
+        };
+
+        var dialogParams = new Dictionary<string, object?>() {
+            { "Version", selectedAppVersion?.Version },
+            { "AppName", selectedApp?.Name } ,
+            { "ProductionBranchesItems", branchesItems }
+        };
+
+        int? productionBranchId = await dialogService.OpenAsync<SetAppVersionToProductionPopUp>("Set as production version", dialogParams, dialogOptions);
+        if (productionBranchId.HasValue == false || (productionBranchId.HasValue && productionBranchId.Value < 1))
             return;
 
         if (selectedAppVersion != null)
             selectedAppVersion.IsProduction = value;
 
-        var result = await VersioningService.SetVersionToProduction(selectedApp!.Id, selectedAppVersion!.Id, value);
+        var result = await VersioningService.SetVersionToProduction(selectedApp!.Id, selectedAppVersion!.Id, value, productionBranchId.Value);
         if (result.HasFailed)
-            ErrorNotify(result.ErrorData?.Description);
-
+        {
+            ErrorNotify(result.ErrorData?.Description, 6000);
+            if (selectedAppVersion != null)
+                selectedAppVersion.IsProduction = false;
+        }
         var app = await VersioningService.GetApplicationById(selectedApp!.Id);
         if (app.IsSuccess)
+        {
             selectedApp = app.Value;
+
+            var versionBranches = await VersioningService.GetBranchesOfAppVersion(AppVersionId);
+            if (versionBranches.IsSuccess)
+            {
+                branchesOfVersionItems = versionBranches.Value ?? [];
+            }
+
+            await OnProductionVersionChanged.InvokeAsync(selectedApp);
+        }
     }
 
     private bool ValidateSetProdVersion()
@@ -274,26 +358,13 @@
         return true;
     }
 
-    private async Task<bool> ConfirmYesNo(string text)
-    {
-        var dialogResult = await dialogService.Confirm(text, "Are you sure?", new ConfirmOptions()
-            {
-                OkButtonText = "Yes",
-                CancelButtonText = "No",
-                ShowClose = false
-            });
-        if (!dialogResult ?? false)
-            return false;
-        return true;
-    }
-
     private void ErrorNotify(string? error, int duration = 3000)
     {
         NotificationService.Notify(new NotificationMessage
-            {
-                Severity = NotificationSeverity.Error,
-                Detail = error ?? "NO_ERROR_FIX_ME",
-                Duration = duration
-            });
+        {
+            Severity = NotificationSeverity.Error,
+            Detail = error ?? "NO_ERROR_FIX_ME",
+            Duration = duration
+        });
     }
 }

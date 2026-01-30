@@ -1,0 +1,38 @@
+﻿@inject DialogService DialogService
+
+@if (string.IsNullOrWhiteSpace(Version) == false && string.IsNullOrWhiteSpace(AppName) == false)
+{
+    <RadzenText Text="@($"Are you sure you want to assign/remove the production flag for version {Version} of application {AppName}?)")" />
+    <RadzenText Text="The previous version with this flag set will be changed to false." />
+
+    <VersioningAppBlazorServer.Components.Pages.Branches.Components.BranchPick BranchesItems="ProductionBranchesItems" OnAssignBranchId="OnChangeProductionBranch" LabelText="Production Branch" />
+    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
+                 JustifyContent="JustifyContent.End" Gap="0.5rem">
+        <RadzenButton ButtonStyle="ButtonStyle.Primary" Icon="save" Text="Zapisz" Variant="Variant.Flat" Click="@OnSaveButtonClick" />
+        <RadzenButton ButtonStyle="ButtonStyle.Light" Text="Anuluj" Variant="Variant.Flat" Click="@OnCancelButtonClick" />
+    </RadzenStack>
+}
+
+@code {
+    [Parameter] public string Version { get; set; } = string.Empty;
+    [Parameter] public string AppName { get; set; } = string.Empty;
+
+    [Parameter] public List<DropDownItem> ProductionBranchesItems { get; set; } = [];
+
+    private int? SelectedProductionBranchId { get; set; } = null;
+
+    private void OnChangeProductionBranch(int branchId)
+    {
+        SelectedProductionBranchId = branchId;
+    }
+
+    private void OnSaveButtonClick(MouseEventArgs args)
+    {
+        DialogService?.Close(SelectedProductionBranchId);
+    }
+
+    private void OnCancelButtonClick(MouseEventArgs args)
+    {
+        DialogService?.Close(null);
+    }
+}

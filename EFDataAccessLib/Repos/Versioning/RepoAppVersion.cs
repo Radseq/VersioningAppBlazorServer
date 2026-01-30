@@ -44,6 +44,10 @@ public class RepoAppVersion : IRepoAppVersion
         return await dataContext.AppVersions.Include(x => x.CompatibilitySourceVersions)
             .Include(x => x.CompatibilityTargetVersions).FirstOrDefaultAsync(x => x.Id == id);
     }
+    public async Task<AppVersion?> GetByIdWithBranchesAsync(int id)
+    {
+        return await dataContext.AppVersions.Include(a => a.Branches).ThenInclude(y => y.Branch).FirstOrDefaultAsync(x => x.Id == id);
+    }
     public async Task<IEnumerable<AppVersion>> GetManyAsync(List<int> manyList)
     {
         return await dataContext.AppVersions.Include(x => x.Application).Where(i => manyList.Contains(i.Id)).ToListAsync();
@@ -72,7 +76,7 @@ public class RepoAppVersion : IRepoAppVersion
 
     public async Task<int?> MaxId(int appId)
     {
-        var versions = await dataContext.AppVersions.Where(x => x.AppId == appId).ToListAsync();
+        var versions = await dataContext.AppVersions.Where(x => x.ApplicationId == appId).ToListAsync();
         if (versions.Count > 0)
         {
             return versions.Max(x => x.Id);

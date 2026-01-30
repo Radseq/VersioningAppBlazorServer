@@ -29,7 +29,7 @@
         @if (selectedApp != null && selectedAppVersion != null)
         {
             <VersioningAppBlazorServer.Components.VersioningComp.BaseViewAppWithVersion AppId="selectedApp.Id" AppVersionId="selectedAppVersion.Id"
-                                                                                        DeleteApp="DeleteAppButtonClick" DeleteAppVersion="DeleteAppVersionButtonClick" />
+                                                                                        DeleteApp="DeleteAppButtonClick" DeleteAppVersion="DeleteAppVersionButtonClick" OnProductionVersionChanged="OnProductionVersionChanged" />
         }
     </Body>
 </PageBody>
@@ -79,6 +79,11 @@
 
             StateHasChanged();
         }
+    }
+
+    private void OnProductionVersionChanged(ApplicationDTO applicationDTO)
+    {
+        selectedApp = applicationDTO;
     }
 
     private async Task DeleteAppVersionButtonClick(DeleteAppVersion deleteAppVersion)
@@ -146,21 +151,21 @@
     private void ErrorNotify(string? error, int duration = 3000)
     {
         NotificationService.Notify(new NotificationMessage
-            {
-                Severity = NotificationSeverity.Error,
-                Detail = error ?? "NO_ERROR_FIX_ME",
-                Duration = duration
-            });
+        {
+            Severity = NotificationSeverity.Error,
+            Detail = error ?? "NO_ERROR_FIX_ME",
+            Duration = duration
+        });
     }
 
     private async Task<bool> ConfirmYesNo(string text)
     {
         var dialogResult = await dialogService.Confirm(text, "Are you sure?", new ConfirmOptions()
-            {
-                OkButtonText = "Yes",
-                CancelButtonText = "No",
-                ShowClose = false
-            });
+        {
+            OkButtonText = "Yes",
+            CancelButtonText = "No",
+            ShowClose = false
+        });
         if (!dialogResult ?? false)
             return false;
         return true;
