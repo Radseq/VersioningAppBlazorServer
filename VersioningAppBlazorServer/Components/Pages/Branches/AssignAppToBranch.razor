@@ -17,31 +17,58 @@
 
             <VersioningAppBlazorServer.Components.Pages.Branches.Components.BranchPick BranchesItems="branchesItems" OnAssignBranchId="OnChangeBranch" />
 
-            @if (ApplicationsToPickUp.Count > 0)
+            @if (ApplicationsToPickUp?.Any() == true)
             {
+                <RadzenRow>
+                    <RadzenColumn Size="10">
+                        <RadzenDropDown Data="@ApplicationsToPickUp"
+                                        TextProperty="Name"
+                                        ValueProperty="Id"
+                                        TValue="int?"
+                                        @bind-Value="selectedAppId"
+                                        AllowClear="true"
+                                        Style="width:100%" />
+                    </RadzenColumn>
 
-                <RadzenDropDown Placeholder="Select app" AllowClear="true" Change="@(args => OnSelectAppToPickUp(args))" TValue="ApplicationDTO"
-                                Data=@ApplicationsToPickUp TextProperty="Name" Disabled="@(ApplicationsToPickUp == null || !ApplicationsToPickUp.Any())"
-                                style="width:100%" />
-
+                    <RadzenColumn Size="1">
+                        <RadzenButton ButtonStyle="ButtonStyle.Light"
+                                      Icon="check_circle"
+                                      Variant="Variant.Flat"
+                                      Click="AddAppToList" />
+                    </RadzenColumn>
+                </RadzenRow>
             }
 
             @if (ApplicationsPicked.Count > 0)
             {
-                <RadzenText Text="@($"This apps will be assing to branch {SelectedBranchName}")" />
-                <RadzenDataGrid AllowAlternatingRows="false" AllowFiltering="true"
-                                AllowPaging="true" AllowSorting="true" EditMode="DataGridEditMode.Single"
-                                Data="@ApplicationsPicked" TItem="DropDownItem" ColumnWidth="200px">
+                <RadzenDataGrid @ref="pickedGrid"
+                                @key="gridKey"
+                                KeyProperty="Id"
+                                AllowAlternatingRows="false"
+                                AllowFiltering="true"
+                                AllowPaging="true"
+                                AllowSorting="true"
+                                Data="@ApplicationsPicked"
+                                TItem="DropDownItem"
+                                ColumnWidth="200px">
                     <Columns>
-                        <RadzenDataGridColumn TItem="DropDownItem" Property="Value" Filterable="false" Title="Login" />
-                        <RadzenDataGridColumn TItem="DropDownItem" Context="DropDownItem" Filterable="false" Sortable="false"
-                                              TextAlign="TextAlign.Center" Frozen="true" FrozenPosition="FrozenColumnPosition.Right"
-                                              Title="Akcje" Width="70px">
-                            <Template Context="DropDownItem">
-                                <RadzenButton ButtonStyle="ButtonStyle.Danger" Icon="delete" Variant="Variant.Flat"
-                                              Shade="Shade.Lighter" Size="ButtonSize.Medium" class="my-1 ms-1"
-                                              Click="@(args => OnDeleteAppPicked(DropDownItem))" @onclick:stopPropagation="true">
-                                </RadzenButton>
+                        <RadzenDataGridColumn TItem="DropDownItem" Property="Value" Title="Login" />
+
+                        <RadzenDataGridColumn TItem="DropDownItem"
+                                              Context="row"
+                                              Filterable="false"
+                                              Sortable="false"
+                                              TextAlign="TextAlign.Center"
+                                              Frozen="true"
+                                              FrozenPosition="FrozenColumnPosition.Right"
+                                              Title="Akcje"
+                                              Width="70px">
+                            <Template Context="row">
+                                <RadzenButton ButtonStyle="ButtonStyle.Danger"
+                                              Icon="delete"
+                                              Variant="Variant.Flat"
+                                              Click="@(() => OnDeleteAppPicked(row))"
+                                              @onclick:stopPropagation="true" />
                             </Template>
                         </RadzenDataGridColumn>
                     </Columns>
@@ -49,6 +76,7 @@
 
                 <RadzenButton Text="Save" Click="OnBtnSaveClick" />
             }
+
         </RadzenStack>
     </Body>
 </PageBody>
@@ -60,8 +88,16 @@
     private IList<ApplicationDTO> ApplicationsToPickUp { get; set; } = [];
     private IList<DropDownItem> ApplicationsPicked { get; set; } = [];
 
+    private RadzenDataGrid<DropDownItem>? pickedGrid;
+
     private string? SelectedBranchName { get; set; } = null;
     private int? SelectedBranchId { get; set; } = null;
+
+    private ApplicationDTO? chooseApplicationDTO { get; set; } = null;
+
+    private int gridKey = 0;
+
+    private int? selectedAppId = null;
 
     protected override async Task OnInitializedAsync()
     {
@@ -93,7 +129,7 @@
         SelectedBranchName = selectedBranch?.Value;
         SelectedBranchId = selectedBranch?.Id;
 
-        var allAppsNamesResult = await VersioningService.GetAppsNotAssignToShopId(branchId);
+        var allAppsNamesResult = await VersioningService.GetAppsNotAssignToBranchId(branchId);
         if (allAppsNamesResult.IsSuccess)
         {
             var loadedApps = allAppsNamesResult.Value ?? [];
@@ -108,29 +144,28 @@
     {
         if (value is ApplicationDTO app)
         {
-            ApplicationsToPickUp.Remove(app);
-
-            ApplicationsPicked.Add(new DropDownItem()
-            {
-                Id = app.Id,
-                Value = app.Name
-            });
+            chooseApplicationDTO = app;
         }
-
-        StateHasChanged();
     }
 
-    private void OnDeleteAppPicked(DropDownItem appPicked)
+    private async Task OnDeleteAppPicked(DropDownItem picked)
     {
-        ApplicationsPicked.Remove(appPicked);
+        ApplicationsPicked.Remove(picked);
 
-        var app = Applications.FirstOrDefault(x => x.Id == appPicked.Id);
-        if (app != null)
+        var app = Applications.FirstOrDefault(x => x.Id == picked.Id);
+        if (app != null && !ApplicationsToPickUp.Any(x => x.Id == app.Id))
             ApplicationsToPickUp.Add(Copies.Copy(app));
 
         SortApplicationsToPickUp();
 
-        StateHasChanged();
+        ApplicationsPicked = ApplicationsPicked.ToList();
+        ApplicationsToPickUp = ApplicationsToPickUp.ToList();
+
+        gridKey++;
+        if (pickedGrid is not null)
+            await pickedGrid.Reload();
+
+        await InvokeAsync(StateHasChanged);
     }
 
 
@@ -175,5 +210,35 @@
             Console.WriteLine(ex.ToString());
             ErrorNotify("Cant assign apps to branch");
         }
+    }
+
+    private async Task AddAppToList()
+    {
+        if (selectedAppId is null)
+            return;
+
+        var app = ApplicationsToPickUp.FirstOrDefault(a => a.Id == selectedAppId.Value);
+        if (app is null)
+            return;
+
+        // prevent duplicates
+        if (!ApplicationsPicked.Any(p => p.Id == app.Id))
+        {
+            ApplicationsPicked.Add(new DropDownItem { Id = app.Id, Value = app.Name });
+            ApplicationsToPickUp.Remove(app);
+
+            // new references help Blazor/Radzen notice changes
+            ApplicationsPicked = ApplicationsPicked.ToList();
+            ApplicationsToPickUp = ApplicationsToPickUp.ToList();
+        }
+
+        selectedAppId = null;
+
+        // brute-force: rebuild + reload to defeat grid's cached view
+        gridKey++;
+        if (pickedGrid is not null)
+            await pickedGrid.Reload();
+
+        await InvokeAsync(StateHasChanged);
     }
 }

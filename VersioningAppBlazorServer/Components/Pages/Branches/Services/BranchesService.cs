@@ -50,7 +50,7 @@ public class BranchesService : IBranchesService
         catch (Exception ex)
         {
             logger.LogError(ex, "Can't get all branches");
-            return MessageResult<IList<BranchDto>>.FailureErrorNumberExtract(ErrorList._206);
+            return MessageResult<IList<BranchDto>>.FailureErrorNumberExtract(ErrorList._2, "branches");
         }
     }
 
@@ -66,7 +66,7 @@ public class BranchesService : IBranchesService
         catch (Exception ex)
         {
             logger.LogError(ex, "Can't create branch");
-            return MessageResult<int>.FailureErrorNumberExtract(ErrorList._206);
+            return MessageResult<int>.FailureErrorNumberExtract(ErrorList._3, "branch");
         }
     }
 
@@ -94,7 +94,7 @@ public class BranchesService : IBranchesService
         catch (Exception ex)
         {
             logger.LogError(ex, "Can't get all branches Names");
-            return MessageResult<List<DropDownItem>>.FailureErrorNumberExtract(ErrorList._207);
+            return MessageResult<List<DropDownItem>>.FailureErrorNumberExtract(ErrorList._2, "branches for selector");
         }
     }
 
@@ -118,7 +118,7 @@ public class BranchesService : IBranchesService
                         .Where(n => !string.IsNullOrWhiteSpace(n))
                         .Distinct()
                 );
-                return MessageResult.FailureErrorNumberExtract(ErrorList._207, names); //todo popraw
+                return MessageResult.FailureErrorNumberExtract(ErrorList._501, names);
             }
 
             foreach (var item in appsIds)
@@ -138,7 +138,7 @@ public class BranchesService : IBranchesService
         catch (Exception ex)
         {
             logger.LogError(ex, "Can't Assign App To Branch!");
-            return MessageResult.FailureErrorNumberExtract(ErrorList._207); //todo popraw
+            return MessageResult.FailureErrorNumberExtract(ErrorList._502);
         }
     }
 }

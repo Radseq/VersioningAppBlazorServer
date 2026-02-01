@@ -29,7 +29,7 @@ public interface IVersioningService
     Task<MessageResult<List<ApplicationDTO>>> GetOtherAppsUsingThisVersion(int versionId);
     Task<MessageResult<List<BranchDto>>> GetBranchesOfAppVersion(int versionId);
     Task<MessageResult<IList<ApplicationDTO>>> GetAllApplicationsOfBranch(int branchId, int? excludeAppId = null);
-    Task<MessageResult<List<ApplicationDTO>>> GetAppsNotAssignToShopId(int branchId);
+    Task<MessageResult<List<ApplicationDTO>>> GetAppsNotAssignToBranchId(int branchId);
     Task<MessageResult<IList<ApplicationDTO>>> GetAllApplicationsForCompatibilities(int? excludeAppId = null);
     Task<MessageResult<IList<AppVersionDTO>>> GetAllApplicationsVersionsOfAppsIdsAndBranchId(List<int> appsIds, int branchId);
 }

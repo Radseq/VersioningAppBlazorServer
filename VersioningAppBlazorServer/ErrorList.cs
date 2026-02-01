@@ -14,7 +14,9 @@ public partial class ErrorList
 
     // 100 system
     public const string _1 = "1";
-
+    public const string _2 = "2 Failed to get all @0@";
+    public const string _3 = "3 Failed to create @0@";
+    public const string _4 = "4 Failed to get @0@";
 
     // 200 application
     public const string _201 = "201 Failed to add application";
@@ -33,7 +35,9 @@ public partial class ErrorList
     public const string _304 = "304 Failed to retrieve all application versions";
     public const string _305 = "305 Failed to download all changelogs for the given version.";
     public const string _306 = "306 Failed to set production flag";
-    public const string _307 = "307 Failed to add version to application, version branch is diffrent than application branch";
+    public const string _307 = "307 Failed to add version to application, version branch is different than application branch";
+    public const string _308 = "308 Failed to version is not belong to app";
+    public const string _309 = "309 Failed to get last version of this version(remove prod flag) to set production flag";
 
     // 400 application version compatibilities
     public const string _401 = "401 Failed to add a compatible version to the specified version";
@@ -44,9 +48,13 @@ public partial class ErrorList
     public const string _406 = "406 Failed to find the new compatibility version";
     public const string _407 = "407 Failed to update the old compatibility version to the new one.";
 
+    // branches
     public const string _500 = "500 Failed to set production flag, branch @0@ don't have app @1@, first add @1@ to branch @0@";
-
+    public const string _501 = "501 Failed to assign applications to branch, apps already in this branch, @0@";
+    public const string _502 = "502 Failed to assign applications to branch";
     public const string _600 = "600 Failed to add version also to branch @0@, first add @1@ to branch @0@";
+
+
 }
 
 public partial class ErrorList : IErrorList

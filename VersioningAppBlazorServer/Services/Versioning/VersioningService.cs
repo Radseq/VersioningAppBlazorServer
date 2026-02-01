@@ -396,34 +396,7 @@ public class VersioningService : IVersioningService
         }
     }
 
-    //public async Task<MessageResult<IList<ApplicationDTO>>> GetAllApplicationsOfBranch(int branchId, int? excludeAppId)
-    //{
-    //    try
-    //    {
-    //        var applicationsDb = await repoApplicationBranch.GetWhereAsync(x => x.BranchId == branchId && x.ApplicationId != excludeAppId);
-
-    //        List<ApplicationDTO> result = applicationsDb.ToList().ConvertAll(Mappers.MapToDTO);
-
-    //        var appsIds = applicationsDb.Select(a => a.ApplicationId);
-
-    //        var appVersions = await repoAppVersion.GetWhereAsync(x => appsIds.Contains(x.ApplicationId));
-
-    //        foreach (var item in result)
-    //        {
-    //            var version = appVersions.Where(x => x.ApplicationId == item.Id);
-    //            item.Versions = version.ToList().ConvertAll(x => Mappers.MapToDTO(x, false));
-    //        }
-
-    //        return MessageResult<IList<ApplicationDTO>>.Success(result);
-    //    }
-    //    catch (Exception ex)
-    //    {
-    //        logger.LogError(ex, "Can't get all Applications of branch {Id}", branchId);
-    //        return MessageResult<IList<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._206);
-    //    }
-    //}
-
-    public async Task<MessageResult<IList<ApplicationDTO>>> GetAllApplicationsOfBranch(int branchId, int? excludeAppId)
+    public async Task<MessageResult<IList<ApplicationDTO>>> GetAllApplicationsOfBranch(int branchId, int? excludeAppId = null)
     {
         try
         {
@@ -446,7 +419,7 @@ public class VersioningService : IVersioningService
         catch (Exception ex)
         {
             logger.LogError(ex, "Can't get all Applications of branch {Id}", branchId);
-            return MessageResult<IList<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._206);
+            return MessageResult<IList<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._2, "applications of branch");
         }
     }
 
@@ -768,7 +741,7 @@ public class VersioningService : IVersioningService
             // 1) Load versions for the app
             var versions = await repoAppVersion.GetWhereAsync(v => v.ApplicationId == appId);
             if (versions == null || !versions.Any())
-                return MessageResult.FailureErrorNumberExtract(ErrorList._306);
+                return MessageResult.FailureErrorNumberExtract(ErrorList._4, "version");
 
             var app = await repoApplication.FirstOrDefaultAsync(x => x.Id == appId);
 
@@ -782,7 +755,7 @@ public class VersioningService : IVersioningService
 
             // If requested version does not belong to this app -> fail
             if (!versionsById.ContainsKey(versionId))
-                return MessageResult.FailureErrorNumberExtract(ErrorList._306);
+                return MessageResult.FailureErrorNumberExtract(ErrorList._308);
 
             // 2) Load branch entries ONLY for productionBranchId (requirement)
             var versionIds = versionsById.Keys.ToHashSet();
@@ -858,7 +831,7 @@ public class VersioningService : IVersioningService
                     .FirstOrDefault();
 
                 if (last == null)
-                    return MessageResult.FailureErrorNumberExtract(ErrorList._306);
+                    return MessageResult.FailureErrorNumberExtract(ErrorList._309);
 
                 if (!last.IsProductionOnThisBranch)
                 {
@@ -950,8 +923,8 @@ public class VersioningService : IVersioningService
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Can't get all Applications Names");
-                return MessageResult<List<DropDownItem>>.FailureErrorNumberExtract(ErrorList._207);
+                logger.LogError(ex, "Can't get all Applications Names of branch");
+                return MessageResult<List<DropDownItem>>.FailureErrorNumberExtract(ErrorList._2, "applications names of branch for selector");
             }
         }
     }
@@ -966,12 +939,12 @@ public class VersioningService : IVersioningService
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Can't get all Applications Names");
-            return MessageResult<List<BranchDto>>.FailureErrorNumberExtract(ErrorList._207);
+            logger.LogError(ex, "Can't get branch of Application version");
+            return MessageResult<List<BranchDto>>.FailureErrorNumberExtract(ErrorList._4, "branch of Application version");
         }
     }
 
-    public async Task<MessageResult<List<ApplicationDTO>>> GetAppsNotAssignToShopId(int branchId)
+    public async Task<MessageResult<List<ApplicationDTO>>> GetAppsNotAssignToBranchId(int branchId)
     {
 
         try
@@ -990,8 +963,8 @@ public class VersioningService : IVersioningService
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Can't get all Applications");
-            return MessageResult<List<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._206);
+            logger.LogError(ex, "Can't get all Applications not assign to branch");
+            return MessageResult<List<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._4, "Applications not assign to branch");
         }
     }
 
@@ -1027,7 +1000,7 @@ public class VersioningService : IVersioningService
         catch (Exception ex)
         {
             logger.LogError(ex, "Can't get all Applications For Compatibilities, excludeAppId = {Eid}", excludeAppId);
-            return MessageResult<IList<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._206); // todo
+            return MessageResult<IList<ApplicationDTO>>.FailureErrorNumberExtract(ErrorList._2, "Applications for Compatibilities");
         }
     }
 
@@ -1043,8 +1016,8 @@ public class VersioningService : IVersioningService
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Can't get all Applications For Compatibilities"); //todo
-            return MessageResult<IList<AppVersionDTO>>.FailureErrorNumberExtract(ErrorList._206); // todo
+            logger.LogError(ex, "Can't get all Applications versions of apps ids {Ids} and branch id {Bid}", string.Join(",", appsIds), branchId);
+            return MessageResult<IList<AppVersionDTO>>.FailureErrorNumberExtract(ErrorList._2, "App versions  by apps and branch");
         }
     }
 }
